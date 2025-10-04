@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <ps5Controller.h>
+#include <advled_beacon.h>
 #include <Preferences.h>
 #include <Ticker.h>
 /**
@@ -12,12 +13,17 @@
  *   
  */
 #define PS5C_BT_SCAN_MAC 1
+#define PS5C_USE_ADVLED_BEACON 1
 #define ESP32_GPIO_LED 2
 #define ESP32_GPIO_BUTTON_BOOT 0
 
 Ticker g_led_blinker;
+#ifdef PS5C_USE_ADVLED_BEACON
+AdvLEDBeacon g_advled_boot(ESP32_GPIO_LED, 200, 200);
+#else
 static unsigned long g_led_interval_ms = 200; //ms
 static bool g_led_state = false;
+#endif
 
 static Preferences preferences;
 static char PS5C_BT_MAC_DEFAULT[20]={0}; // your PS5C mac "d0:01:02:03:04:05"
@@ -35,15 +41,23 @@ extern void bt_api_setup(void (*cb_onEventMac)(const char *peer_mac));
 void conf_saveData();
 void conf_loadData();
 
-void led_blink() {
+void led_blink_update() {
+#ifdef PS5C_USE_ADVLED_BEACON  
+  g_advled_boot.update();
+#else
   g_led_state = !g_led_state;
-  digitalWrite(ESP32_GPIO_LED, g_led_state);
+  digitalWrite(ESP32_GPIO_LED, g
+#endif
 }
 
-void led_change_interval(unsigned long newInterval) {
+void led_change_interval(unsigned long newOnInterval, unsigned long newOffInterval) {
+  #ifdef PS5C_USE_ADVLED_BEACON
+  g_advled_boot.setTiming(newOnInterval, newOffInterval);
+  #else
   g_led_blinker.detach();  // 移除舊的定時器
-  g_led_interval_ms = newInterval;
-  g_led_blinker.attach_ms(g_led_interval_ms, led_blink);  // 設置新的定時器
+  g_led_interval_ms = newOnInterval;
+  g_led_blinker.attach_ms(g_led_interval_ms, led_blink_update);  // 設置新的定時器
+  #endif
 }
 
 static void cb_onReportMac(const char *peer_mac) {
@@ -54,7 +68,7 @@ static void cb_onReportMac(const char *peer_mac) {
     Serial.print("PS5C MAC:" );
     Serial.println(PS5C_BT_MAC_DEFAULT);
     conf_saveData();
-    led_change_interval(1000);
+    led_change_interval(500, 1000); // LED_GOT_MAC
     g_do_connecting = true;
   }
 }
@@ -128,11 +142,11 @@ static void cb_onEvent(void) {
 
 static void cb_onConnect(void) {
   Serial.println("PS5C_Connected");
-  led_change_interval(2000);
+  led_change_interval(200, 1900);
 }
 static void cb_onDisconnect(void) {
   Serial.println("PS5C_Disconnected");
-  led_change_interval(200);
+  led_change_interval(500, 1000); // LED_GOT_MAC
 }
 
 static void bt_ps5_contorller(const char *ps5c_macaddr) {
@@ -153,7 +167,11 @@ void setup() {
   
   // Set led pin mode
   pinMode(ESP32_GPIO_LED,OUTPUT);
-  g_led_blinker.attach_ms(g_led_interval_ms, led_blink);
+#ifdef PS5C_USE_ADVLED_BEACON
+  g_led_blinker.attach_ms(10, led_blink_update);
+#else
+  g_led_blinker.attach_ms(g_led_interval_ms, led_blink_update);
+#endif
   // set button input pin
   pinMode(ESP32_GPIO_BUTTON_BOOT, INPUT_PULLUP);
 
@@ -198,6 +216,7 @@ void conf_loadData() {
   if (mac != "") {
     strncpy(PS5C_BT_MAC_DEFAULT, mac.c_str(), sizeof(PS5C_BT_MAC_DEFAULT)-1);
     PS5C_BT_MAC_DEFAULT[sizeof(PS5C_BT_MAC_DEFAULT)-1] = '\0';
+    led_change_interval(500, 1000); // LED_GOT_MAC
     g_do_connecting = true;
   }
   preferences.end();
@@ -222,7 +241,7 @@ void multiLevelLongPress() {
     }
   
     if(buttonCurrTime >= buttonPressTime) {
-      led_change_interval(80);
+      led_change_interval(100, 80);
       buttonDefaultReset = true;
       buttonPressTime = millis() + 7000;
     }
