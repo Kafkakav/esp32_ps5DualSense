@@ -19,6 +19,7 @@ ESP32-WROOM-32, 30 pins and 2 red LEDs
 ### 如何使用
 手把輸入內容會由serial port (boudrate 115200)輸出, 內容如下 
 #### 十字鍵:
+```
 右鍵: Serial.println("bRT");
 下鍵: Serial.println("bDN");
 上鍵: Serial.println("bUP");
@@ -27,8 +28,10 @@ ESP32-WROOM-32, 30 pins and 2 red LEDs
 下右鍵: Serial.println("DNRT");
 上左鍵: Serial.println("UPLT");
 下左鍵: Serial.println("DNLT");
+```
 
 #### 按鈕:
+```
 方形鍵:   Serial.println("bSQR");
 圓形鍵:   Serial.println("bCIR");
 三角形鍵: Serial.println("bTRI");
@@ -39,9 +42,13 @@ L2鍵: Serial.println("L2:100"); // intensly
 R2鍵: Serial.println("R2:100"); // intensly
 L3鍵: Serial.println("L3");
 R3鍵: Serial.println("R3");
+```
 
 #### 類比搖桿:
+```
 左搖桿X軸: Serial.printf("LSx:%d\n", ps5.LStickX());
 左搖桿Y軸: Serial.printf("LSy:%d\n", ps5.LStickY());
 右搖桿X軸: Serial.printf("RSx:%d\n", ps5.RStickX());
 右搖桿Y軸: Serial.printf("RSy:%d\n", ps5.RStickY())
+```
+
